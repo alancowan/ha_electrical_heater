@@ -581,10 +581,11 @@ async def _set_frost(hass: HomeAssistant, value: float) -> None:
 
 
 async def test_frost_protection_entity(hass: HomeAssistant) -> None:
-    """Frost protection is a 0-12 slider on the device, starting at 12."""
-    await _setup(hass)
+    """Frost protection is a 0-12 slider on the device, off (0) by default."""
+    await _setup(hass, temps=(5.0, 5.0))
     state = hass.states.get(FROST)
-    assert float(state.state) == 12.0
+    assert float(state.state) == 0.0
+    assert hass.states.get(SWITCH).state == "off"  # off by default: no heating at 5°
     assert state.attributes["min"] == 0
     assert state.attributes["max"] == 12
     assert state.attributes["step"] == 0.5
@@ -624,14 +625,14 @@ async def test_frost_protection_restored(hass: HomeAssistant) -> None:
     from pytest_homeassistant_custom_component.common import mock_restore_cache_with_extra_data
 
     mock_restore_cache_with_extra_data(
-        hass, [(State(FROST, "0"), {
-            "native_value": 0.0, "native_min_value": 0.0, "native_max_value": 12.0,
+        hass, [(State(FROST, "12"), {
+            "native_value": 12.0, "native_min_value": 0.0, "native_max_value": 12.0,
             "native_step": 0.5, "native_unit_of_measurement": "°C",
         })]
     )
     await _setup(hass, temps=(5.0, 5.0))
-    assert float(hass.states.get(FROST).state) == 0.0
-    assert hass.states.get(SWITCH).state == "off"  # never turned on at 5°
+    assert float(hass.states.get(FROST).state) == 12.0
+    assert hass.states.get(SWITCH).state == "on"  # restored 12 used, not the default 0
 
 
 async def test_frost_protection_no_entity_without_sensors(hass: HomeAssistant) -> None:
@@ -642,7 +643,7 @@ async def test_frost_protection_no_entity_without_sensors(hass: HomeAssistant) -
 
 async def test_frost_protection_in_off_mode(hass: HomeAssistant) -> None:
     """In mode off the heater keeps the room at frost temp, using the tolerances."""
-    await _setup(hass, temps=(15.0, 15.0))  # no frost setting: default 12 applies
+    await _setup(hass, temps=(15.0, 15.0), frost_protection_temp=12.0)
     assert hass.states.get(CLIMATE).state == "off"
     assert hass.states.get(SWITCH).state == "off"
 
@@ -664,7 +665,7 @@ async def test_frost_protection_in_off_mode(hass: HomeAssistant) -> None:
 
 async def test_frost_protection_leaves_hand_use_alone(hass: HomeAssistant) -> None:
     """Above frost temp, mode off still lets the switch be used by hand."""
-    await _setup(hass, temps=(15.0, 15.0))
+    await _setup(hass, temps=(15.0, 15.0), frost_protection_temp=12.0)
     await _flip_by_hand(hass, "on")
     await _set_temp(hass, 16.0)
     assert hass.states.get(SWITCH).state == "on"
@@ -672,7 +673,7 @@ async def test_frost_protection_leaves_hand_use_alone(hass: HomeAssistant) -> No
 
 async def test_frost_protection_wins_over_hand_off(hass: HomeAssistant) -> None:
     """Switching off at the device while it's freezing: heater comes back on."""
-    await _setup(hass, temps=(10.0, 10.0), manual_boost_minutes=30.0)
+    await _setup(hass, temps=(10.0, 10.0), manual_boost_minutes=30.0, frost_protection_temp=12.0)
     await _set_mode(hass, "off")
     assert hass.states.get(SWITCH).state == "on"
     await _flip_by_hand(hass, "off")
@@ -681,7 +682,7 @@ async def test_frost_protection_wins_over_hand_off(hass: HomeAssistant) -> None:
 
 async def test_frost_protection_sensor_failure_turns_off(hass: HomeAssistant) -> None:
     """No usable temperature: frost protection stops and the heater goes off."""
-    await _setup(hass, temps=(10.0, 10.0))
+    await _setup(hass, temps=(10.0, 10.0), frost_protection_temp=12.0)
     assert hass.states.get(SWITCH).state == "on"
     hass.states.async_set(TEMP1, "unavailable"); hass.states.async_set(TEMP2, "unavailable")
     await hass.async_block_till_done()
@@ -690,7 +691,7 @@ async def test_frost_protection_sensor_failure_turns_off(hass: HomeAssistant) ->
 
 async def test_frost_protection_disabled_with_zero(hass: HomeAssistant) -> None:
     """Setting the slider to 0 turns frost protection off (and the heater it ran)."""
-    await _setup(hass, temps=(5.0, 5.0))
+    await _setup(hass, temps=(5.0, 5.0), frost_protection_temp=12.0)
     assert hass.states.get(SWITCH).state == "on"
     await _set_frost(hass, 0)
     assert hass.states.get(SWITCH).state == "off"
@@ -701,7 +702,7 @@ async def test_frost_protection_disabled_with_zero(hass: HomeAssistant) -> None:
 
 async def test_frost_protection_per_heater(hass: HomeAssistant) -> None:
     """Each heater has its own frost temperature."""
-    await _setup(hass, temps=(10.0, 10.0))
+    await _setup(hass, temps=(10.0, 10.0), frost_protection_temp=12.0)
     assert hass.states.get(SWITCH).state == "on"
     await _set_frost(hass, 9)  # 10 >= 9 + 0.3: warm enough now
     assert hass.states.get(SWITCH).state == "off"
@@ -709,7 +710,7 @@ async def test_frost_protection_per_heater(hass: HomeAssistant) -> None:
 
 async def test_frost_protection_after_boost(hass: HomeAssistant, freezer) -> None:
     """When a boost ends in mode off and it's cold, frost protection keeps heating."""
-    await _setup(hass, temps=(10.0, 10.0))
+    await _setup(hass, temps=(10.0, 10.0), frost_protection_temp=12.0)
     await hass.services.async_call(
         "number", "set_value", {"entity_id": BOOST, "value": 10}, blocking=True
     )

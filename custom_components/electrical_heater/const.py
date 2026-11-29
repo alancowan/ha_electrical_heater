@@ -59,7 +59,7 @@ DEFAULT_STALE_HOURS = 3
 DEFAULT_MIN_CYCLE_MINUTES = 0
 DEFAULT_MAX_BOOST_MINUTES = 60
 DEFAULT_MANUAL_BOOST_MINUTES = 0
-DEFAULT_FROST_TEMP = 12.0  # Frost protection slider starts here
+DEFAULT_FROST_TEMP = 0.0  # Frost protection slider starts here (0 = off)
 MAX_FROST_TEMP = 12.0  # Highest value of the frost protection slider (0 = off)
 
 # Hard limits enforced by the config flow

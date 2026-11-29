@@ -18,7 +18,7 @@ One device with these entities:
   `hvac_action` is *heating* / *idle* / *off*, based on the power sensor.
 - **`number.<name>_boost`**: slider from 0 up to the maximum boost time (60 min by default, up to 24 h). Runs the heater for that long whatever the
   mode or temperature, then counts down. Set it to 0 to cancel.
-- **`number.<name>_frost_protection`**: slider from 0 (off) to 12°, starting at 12. In **Off** mode the heater
+- **`number.<name>_frost_protection`**: slider from 0 (off) to 12°, off by default. In **Off** mode the heater
   still keeps the room at least this warm (see *Frost protection* below). Kept over restarts. Only with temperature sensors.
 - **`sensor.<name>_temperature`**: the averaged temperature the thermostat uses (only with temperature sensors).
 - **`sensor.<name>_humidity`**: the averaged humidity (only when humidity sensors are configured).
